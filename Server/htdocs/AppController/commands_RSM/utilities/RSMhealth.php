@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/RSMqueryText.php';
 // health_check.php
 
 require_once "RSconfiguration.php";
@@ -26,8 +27,8 @@ if (!$dbConnCheck['success']) {
 $response = json_encode($response);
 
 // Set the appropriate headers for the health check response
-header("Content-Type: application/json");
-Header("Content-Length: " . strlen($response));
+header(\RSMresponseText::JSON_CONTENT_TYPE);
+Header(\RSMresponseText::CONTENT_LENGTH . strlen($response));
 
 // Finally send the response
 echo $response;
@@ -41,7 +42,7 @@ function checkDatabaseConnectivityStatus($RShost, $RSuser, $RSpassword, $RSdatab
     );
     // Connect to the database using the above settings
     $mysqli = new mysqli($RShost, $RSuser, $RSpassword, $RSdatabase);
-    if ($mysqli == false || $mysqli->connect_errno) {
+    if (!$mysqli || $mysqli->connect_errno) {
         error_log('CANNOT CONNECT TO: ' . $RShost . '[' . $RSdatabase . ']');
         $result['success'] = false;
         $result['message'] = $mysqli->connect_error;

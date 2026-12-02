@@ -60,6 +60,14 @@ if (isset($argv[1]) && $argv[1] === '--child') {
             ini_set('memory_limit', '16M');
             $allocation = str_repeat('x', 32 * 1024 * 1024);
             break;
+        case 'timeout-slow-cleanup':
+            // Writer release must survive the exhausted request's one-second budget.
+            RSregisterResponseTempFile($file, function () use ($handle) {
+                $until = microtime(true) + 2;
+                while (microtime(true) < $until) { hash('sha256', 'cleanup'); }
+                fclose($handle);
+            });
+            // Fall through to the real timeout, rather than a simulated fatal.
         case 'timeout':
             set_time_limit(1);
             while (true) { hash('sha256', 'busy'); }
@@ -72,7 +80,7 @@ $directory = sys_get_temp_dir() . '/rsm-cleanup-' . bin2hex(random_bytes(8));
 mkdir($directory);
 $count = 0;
 try {
-    foreach (array('exit-during-send', 'fatal', 'exception', 'memory', 'timeout', 'changed-directory',
+    foreach (array('exit-during-send', 'fatal', 'exception', 'memory', 'timeout', 'timeout-slow-cleanup', 'changed-directory',
         'item-stream-fatal', 'item-array-fatal') as $mode) {
         $process = proc_open(array(PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=0',
             __FILE__, '--child', $directory, $mode), array(0 => array('pipe', 'r'),
