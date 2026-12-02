@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../utilities/RSMqueryText.php';
 header('Access-Control-Allow-Origin: *');
 // Database connection startup
 require_once "../utilities/RSdatabase.php";
@@ -11,8 +12,8 @@ isset($GLOBALS[$cstRS_POST]["login"   ]) ? $login    = $GLOBALS[$cstRS_POST]['lo
 isset($GLOBALS[$cstRS_POST]["password"]) ? $password = $GLOBALS[$cstRS_POST]['password'] : dieWithError(400);
 isset($GLOBALS[$cstRS_POST][$cstRStoken]) ? $RStoken = $GLOBALS[$cstRS_POST][$cstRStoken] : $RStoken = "";
 
-$theQuery = "SELECT RS_USER_ID as 'ID' FROM `rs_users` WHERE RS_LOGIN = '" . $login . "' AND RS_PASSWORD = '" . $password . "' AND RS_CLIENT_ID = '" . $clientID . "'";
-$theQueryValidation = "SELECT RS_USER_ID as 'ID', RS_ITEM_ID as 'staffItemID' FROM `rs_users` WHERE RS_LOGIN = '" . $login . "' AND RS_PASSWORD = '" . $password . "' AND RS_CLIENT_ID = '" . $clientID . "'";
+$theQuery = "SELECT RS_USER_ID as 'ID' FROM `rs_users` WHERE RS_LOGIN = '" . $login . "' AND RS_PASSWORD = '" . $password . \RSMsql::QUOTED_AND_CLIENT_ID . $clientID . "'";
+$theQueryValidation = "SELECT RS_USER_ID as 'ID', RS_ITEM_ID as 'staffItemID' FROM `rs_users` WHERE RS_LOGIN = '" . $login . "' AND RS_PASSWORD = '" . $password . \RSMsql::QUOTED_AND_CLIENT_ID . $clientID . "'";
 
 $result = RSQuery($theQueryValidation);
 

@@ -45,10 +45,8 @@ isset($GLOBALS[$cstRS_POST][$cstItemTypeID]) ? $itemTypeID = $GLOBALS[$cstRS_POS
 isset($GLOBALS[$cstRS_POST][$cstRStoken]) ? $RStoken    = $GLOBALS[$cstRS_POST][$cstRStoken] : $RStoken = "";
 
 $translateIDs = false;
-if (isset($GLOBALS[$cstRS_POST]['translateIDs'])) {
-    if ($GLOBALS[$cstRS_POST]['translateIDs'] == "true") {
-        $translateIDs = true;
-    }
+if ((isset($GLOBALS[$cstRS_POST]['translateIDs'])) && ($GLOBALS[$cstRS_POST]['translateIDs'] == "true")) {
+    $translateIDs = true;
 }
 
 $itemTypeID = ParseITID($itemTypeID, $clientID);

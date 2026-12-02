@@ -23,10 +23,8 @@ isset($GLOBALS[$cstRS_POST]["filterPropertyID"]) ? $filterPropertyID = $GLOBALS[
 isset($GLOBALS[$cstRS_POST][$cstRStoken]) ? $RStoken          = $GLOBALS[$cstRS_POST][$cstRStoken] : $RStoken     = '';
 
 $translateIDs = true;
-if (isset($GLOBALS[$cstRS_POST]['translateIDs'])) {
-    if ($GLOBALS[$cstRS_POST]['translateIDs'] == "true") {
-        $translateIDs = true;
-    }
+if ((isset($GLOBALS[$cstRS_POST]['translateIDs'])) && ($GLOBALS[$cstRS_POST]['translateIDs'] == "true")) {
+    $translateIDs = true;
 }
 
 $properties   = array();
@@ -133,7 +131,7 @@ if (strpos($valuePropertyRelated, ",") === false) {
     }
 
     //check at least one property allowed and exit otherwise
-    if (count($properties) == 0) {
+    if (empty($properties)) {
         $results['result'] = 'NOK';
         $results['description'] = 'YOU DONT HAVE PERMISSIONS TO READ THESE ITEMS';
         RSReturnArrayResults($results, false);

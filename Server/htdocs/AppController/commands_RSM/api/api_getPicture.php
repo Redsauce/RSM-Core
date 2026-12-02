@@ -25,7 +25,7 @@ header('Access-Control-Allow-Origin: *');
 
 // Clean GET data in order to avoid SQL injections
 $search  = array("'", "\"");
-$replace = array("" , ""  );
+$replace = array("" , "");
 
 foreach ($_GET as $key => $value) {
     $GLOBALS["RS_GET"][$key] = str_replace($search, $replace, $value);
@@ -56,13 +56,13 @@ if (!RSitemMatchesTokenCustomerScope($RStoken, $clientID, $itemTypeID, $itemID))
 }
 
 $directory = $RSimageCache . "/" . $clientID . "/" . $propertyID . "/";
-$image_name = "img_" . $itemID . "_" . $w . "_" . $h . "_" . $adj;
-$image_string = $directory . $image_name;
+$imageName = "img_" . $itemID . "_" . $w . "_" . $h . "_" . $adj;
+$image_string = $directory . $imageName;
 
 //check image in cache
 $nombres_archivo = glob($image_string . "_*");
 
-if ($enable_image_cache && count($nombres_archivo) > 0) {
+if ($enable_image_cache && !empty($nombres_archivo)) {
     // The image exists in cache
     $nombre_archivo = $nombres_archivo[0];
     $parts = explode(".", basename($nombre_archivo));
@@ -83,14 +83,14 @@ if ($enable_image_cache && count($nombres_archivo) > 0) {
     $nombres_archivo = glob($directory . "img_" . $itemID . "_*");
 
     //Check if cached images are resized versions of original file with format like img_84_250_320_h_Rm90byBQZXJmaWwuanBn.jpg
-    for ($i=count($nombres_archivo)-1;$i>=0;$i--) {
+    for ($i=count($nombres_archivo)-1; $i>=0; $i--) {
         if (preg_match("/img_\d+_\d*_\d*_/i", $nombres_archivo[$i])) {
             unset($nombres_archivo[$i]);
         }
     }
     $nombres_archivo = array_values($nombres_archivo);
 
-    if ($enable_image_cache && count($nombres_archivo) > 0) {
+    if ($enable_image_cache && !empty($nombres_archivo)) {
         // The  base image exists in cache
         $nombre_archivo = $nombres_archivo[0];
         $parts = explode(".", basename($nombre_archivo));
@@ -98,14 +98,14 @@ if ($enable_image_cache && count($nombres_archivo) > 0) {
         $extension = $parts[1];
         $nombreSinExtension = explode("_", $nombreSinExtension);
         // Original file name is in the string after the last "_" so decode it
-        $image_name = base64_decode(rawurldecode(end($nombreSinExtension)));
+        $imageName = base64_decode(rawurldecode(end($nombreSinExtension)));
         $imageOriginal = file_get_contents($nombre_archivo);
 
     } else {
         $image          = getImage($clientID, $propertyID, $itemID);
         $imageOriginal = $image["RS_DATA"];
-        $image_name     = $image["RS_NAME"];
-        $extension      = strtolower(pathinfo($image_name, PATHINFO_EXTENSION));
+        $imageName     = $image["RS_NAME"];
+        $extension      = strtolower(pathinfo($imageName, PATHINFO_EXTENSION));
 
         // If image data is empty but the size field is > 0 then the image is in media server
         if ($image["RS_SIZE"] > 0 && $imageOriginal == '') {
@@ -115,7 +115,7 @@ if ($enable_image_cache && count($nombres_archivo) > 0) {
 
         // Save in cache base image
         if ($enable_image_cache && $imageOriginal != '') {
-            saveFileCache($imageOriginal, $directory . "img_" . $itemID, $image_name, $extension);
+            saveFileCache($imageOriginal, $directory . "img_" . $itemID, $imageName, $extension);
         }
     }
 
@@ -130,9 +130,9 @@ if ($enable_image_cache && count($nombres_archivo) > 0) {
 
     if ($extension == "svg") {
         Header("Content-type: image/svg+xml");
-        $svg_data = resizeSvg(urldecode($imageOriginal), $w, $h, $adj);
-        saveImgCache($svg_data, $image_string, $image_name, $extension);
-        echo $svg_data;
+        $svgData = resizeSvg(urldecode($imageOriginal), $w, $h, $adj);
+        saveImgCache($svgData, $image_string, $imageName, $extension);
+        echo $svgData;
 
     } else {
         // Get width and height of the stored image
@@ -182,105 +182,90 @@ if ($enable_image_cache && count($nombres_archivo) > 0) {
 
             //avoid processing if no needed
             if (($nw != $ow) || ($nh != $oh)) {
-
                 //calculate scaled size and displacement (before cropping the excess)
                 $xscale = $nw / $ow;
                 $yscale = $nh / $oh;
-
                 if ((($xscale < $yscale) && ($adj == 's')) || (($xscale > $yscale) && ($adj == 'f')) || ($adj == 'w')) {
-                    $dw = $nw;
-                    $dh = (int)($oh * $xscale);
-                    $destX = 0;
-                    $destY = (int)(($nh - $dh) / 2);
+                $dw = $nw;
+                $dh = (int)($oh * $xscale);
+                $destX = 0;
+                $destY = (int)(($nh - $dh) / 2);
                 } elseif ((($xscale > $yscale) && ($adj == 's')) || (($xscale < $yscale) && ($adj == 'f')) || ($adj == 'h')) {
-                    $dw = (int)($ow * $yscale);
-                    $dh = $nh;
-                    $destX = (int)(($nw - $dw) / 2);
-                    $destY = 0;
+                $dw = (int)($ow * $yscale);
+                $dh = $nh;
+                $destX = (int)(($nw - $dw) / 2);
+                $destY = 0;
                 } elseif ($adj == 'c') {
-                    $dw = $ow;
-                    $dh = $oh;
-                    $destX = (int)(($nw - $dw) / 2);
-                    $destY = (int)(($nh - $dh) / 2);
+                $dw = $ow;
+                $dh = $oh;
+                $destX = (int)(($nw - $dw) / 2);
+                $destY = (int)(($nh - $dh) / 2);
                 } else {
-                    //adj = 'd' || ($xscale == $yscale)
-                    $dw = $nw;
-                    $dh = $nh;
-                    $destX = 0;
-                    $destY = 0;
+                //adj = 'd' || ($xscale == $yscale)
+                $dw = $nw;
+                $dh = $nh;
+                $destX = 0;
+                $destY = 0;
                 }
-
                 //security check (avoid less than 1px images)
                 $nw = ($nw < 1) ? 1 : $nw;
                 $nh = ($nh < 1) ? 1 : $nh;
                 $dw = ($dw < 1) ? 1 : $dw;
                 $dh = ($dh < 1) ? 1 : $dh;
-
                 $image_thumb = imagecreatetruecolor($nw, $nh);
-
                 if ($extension == 'gif') {
-                    $color_index = imagecolortransparent($imageOriginal);
-
-                    if ($color_index >= 0) {
-
-                        $image_thumb = imagecreate($nw, $nh);
-                        imagealphablending($image_thumb, true);
-
-                        $rgb = imagecolorsforindex($imageOriginal, $color_index);
-                        $background = imagecolorallocate($image_thumb, $rgb["red"], $rgb["green"], $rgb["blue"]);
-
-                        imagefilledrectangle($image_thumb, 0, 0, $nw, $nh, $background);
-                        imagecolortransparent($image_thumb, $background);
-                    }
-                } elseif ($extension == 'png') {
-                    imagealphablending($image_thumb, false);
-                    imagesavealpha($image_thumb, true);
-                } elseif ($extension == 'jpeg' || $extension == 'jpg') {
-                    $background = imagecolorallocate($image_thumb, 255, 255, 255);
+                $color_index = imagecolortransparent($imageOriginal);
+                if ($color_index >= 0) {
+                    $image_thumb = imagecreate($nw, $nh);
+                    imagealphablending($image_thumb, true);
+                    $rgb = imagecolorsforindex($imageOriginal, $color_index);
+                    $background = imagecolorallocate($image_thumb, $rgb["red"], $rgb["green"], $rgb["blue"]);
                     imagefilledrectangle($image_thumb, 0, 0, $nw, $nh, $background);
+                    imagecolortransparent($image_thumb, $background);
                 }
-
+                } elseif ($extension == 'png') {
+                imagealphablending($image_thumb, false);
+                imagesavealpha($image_thumb, true);
+                } elseif ($extension == 'jpeg' || $extension == 'jpg') {
+                $background = imagecolorallocate($image_thumb, 255, 255, 255);
+                imagefilledrectangle($image_thumb, 0, 0, $nw, $nh, $background);
+                }
                 //create final image
                 imagecopyresampled($image_thumb, $originalImage, $destX, $destY, 0, 0, $dw, $dh, $ow, $oh);
-
                 //and return the image
                 switch ($extension) {
-                    case "jpeg":
-                        Header("Content-type: image/jpeg");
-                        echo imagejpeg($image_thumb, null, 90);
-                        if ($enable_image_cache) {
-                            saveImgCache($image_thumb, $image_string, $image_name, "jpeg");
-                        }
-                        break;
-
-                    case "jpg":
-                        Header("Content-type: image/jpeg");
-                        echo imagejpeg($image_thumb, null, 90);
-                        if ($enable_image_cache) {
-                            saveImgCache($image_thumb, $image_string, $image_name, "jpg");
-                        }
-                        break;
-
-                    case "gif":
-                        Header("Content-type: image/gif");
-                        echo imagegif($image_thumb);
-                        if ($enable_image_cache) {
-                            saveImgCache($image_thumb, $image_string, $image_name, "gif");
-                        }
-                        break;
-
-                    case "png":
-                        Header("Content-type: image/png");
-                        echo imagepng($image_thumb);
-                        if ($enable_image_cache) {
-                            saveImgCache($image_thumb, $image_string, $image_name, "png");
-                        }
-                        break;
-                    default:
-                        // Other values require no action.
-                        break;
+                case "jpeg":
+                    Header("Content-type: image/jpeg");
+                    echo imagejpeg($image_thumb, null, 90);
+                    if ($enable_image_cache) {
+                        saveImgCache($image_thumb, $image_string, $imageName, "jpeg");
+                    }
+                    break;
+                case "jpg":
+                    Header("Content-type: image/jpeg");
+                    echo imagejpeg($image_thumb, null, 90);
+                    if ($enable_image_cache) {
+                        saveImgCache($image_thumb, $image_string, $imageName, "jpg");
+                    }
+                    break;
+                case "gif":
+                    Header("Content-type: image/gif");
+                    echo imagegif($image_thumb);
+                    if ($enable_image_cache) {
+                        saveImgCache($image_thumb, $image_string, $imageName, "gif");
+                    }
+                    break;
+                case "png":
+                    Header("Content-type: image/png");
+                    echo imagepng($image_thumb);
+                    if ($enable_image_cache) {
+                        saveImgCache($image_thumb, $image_string, $imageName, "png");
+                    }
+                    break;
+                default:
+                    // Other values require no action.
+                    break;
                 }
-
             } else {
                 // Return the original image
                 Header("Content-type: image/" . $extension);
@@ -293,15 +278,15 @@ if ($enable_image_cache && count($nombres_archivo) > 0) {
 /**
  * Resize Svg image
  */
-function resizeSvg($svg_data, $w, $h, $adj)
+function resizeSvg($svgData, $w, $h, $adj)
 {
     // No hay resize, se devuelve tal cual
     if ($w == "" && $h == "") {
-        return $svg_data;
+        return $svgData;
     }
 
     $dom = new DOMDocument;
-    $dom -> loadXML($svg_data);
+    $dom -> loadXML($svgData);
 
     foreach ($dom->getElementsByTagName('svg') as $item) {
         // Get current sizing info in svg
@@ -326,7 +311,7 @@ function resizeSvg($svg_data, $w, $h, $adj)
                 $item -> setAttribute('viewBox', "0 0 ".$widthActual." ".$heightActual);
             } else {
                 // Not enough info to create a viewBox so return original image
-                return $svg_data;
+                return $svgData;
             }
         } else {
             $viewBoxParts = explode(' ', $viewBoxActual);
@@ -383,7 +368,7 @@ function resizeSvg($svg_data, $w, $h, $adj)
                 $newHeight = ($w * $heightActual) / $widthActual;
             } else {
                 // Si no hay width no podemos escalar asi que devolvemos el original
-                return $svg_data;
+                return $svgData;
             }
         } elseif ($adj == "h") {
             //scale the image to passed height (can ignore passed width)
@@ -393,7 +378,7 @@ function resizeSvg($svg_data, $w, $h, $adj)
                 $newHeight = $h;
             } else {
                 // Si no hay height no podemos escalar asi que devolvemos el original
-                return $svg_data;
+                return $svgData;
             }
         } elseif ($adj == "d") {
             //deform the image
@@ -440,33 +425,31 @@ function resizeSvg($svg_data, $w, $h, $adj)
 /**
  * Save Image in cache directory
  */
-function saveImgCache($imageOriginal, $imagePath, $image_name, $extension)
+function saveImgCache($imageOriginal, $imagePath, $imageName, $extension)
 {
     global $directory;
 
     // Check if directory exists
-    if (!file_exists($directory)) {
-        if (!mkdir($directory, 0775, true)) {
-            RSError("api_getPicture: Could not create directory");
-        }
+    if ((!file_exists($directory)) && (!mkdir($directory, 0775, true))) {
+        RSError("api_getPicture: Could not create directory");
     }
 
     switch ($extension) {
         case "jpg":
-            return imagejpeg($imageOriginal, $imagePath . "_" . rawurlencode(base64_encode($image_name)) . "." . $extension);
+            return imagejpeg($imageOriginal, $imagePath . "_" . rawurlencode(base64_encode($imageName)) . "." . $extension);
         case "gif":
-            return imagegif($imageOriginal, $imagePath . "_" . rawurlencode(base64_encode($image_name)) . "." . $extension);
+            return imagegif($imageOriginal, $imagePath . "_" . rawurlencode(base64_encode($imageName)) . "." . $extension);
         case "png":
             imagealphablending($imageOriginal, false);
             imagesavealpha($imageOriginal, true);
-            return imagepng($imageOriginal, $imagePath . "_" . rawurlencode(base64_encode($image_name)) . "." . $extension);
+            return imagepng($imageOriginal, $imagePath . "_" . rawurlencode(base64_encode($imageName)) . "." . $extension);
         case "svg":
-            $file = $imagePath . "_" . rawurlencode(base64_encode($image_name)) . "." . $extension;
+            $file = $imagePath . "_" . rawurlencode(base64_encode($imageName)) . "." . $extension;
             $fh = fopen($file, "w");
             fwrite($fh, $imageOriginal);
             fclose($fh);
             return 0;
         default:
-            return imagejpeg($imageOriginal, $imagePath . "_" . rawurlencode(base64_encode($image_name)) . "." . $extension);
+            return imagejpeg($imageOriginal, $imagePath . "_" . rawurlencode(base64_encode($imageName)) . "." . $extension);
     }
 }
