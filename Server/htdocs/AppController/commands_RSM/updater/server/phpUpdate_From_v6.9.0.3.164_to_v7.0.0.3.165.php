@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../utilities/RSMqueryText.php';
 // Database connection startup
 include_once "../../utilities/RSconfiguration.php";
 
@@ -15,7 +16,7 @@ function executeUpdate($mysqli, $dbName, $postSQLs, $oldVersion, $newVersion)
     //begin transaction
     $result = $mysqli->query("BEGIN");
     if (!$result) {
-        echo "[ERROR] on " . $dbName . ": " . $mysqli->error . "\n\n";
+        echo \RSMupdateText::ERROR_PREFIX . $dbName . ": " . $mysqli->error . "\n\n";
         return false;
     }
 
@@ -25,7 +26,7 @@ function executeUpdate($mysqli, $dbName, $postSQLs, $oldVersion, $newVersion)
 
             if (!$mysqli->query(trim($postSQL))) {
                 //rollback transaction and exit
-                echo "[ERROR] on " . $dbName . ": Update cancelled due to error: " . $mysqli->error . ". On this query: " . $postSQL . "\n\n";
+                echo \RSMupdateText::ERROR_PREFIX . $dbName . ": Update cancelled due to error: " . $mysqli->error . ". On this query: " . $postSQL . "\n\n";
 
                 if (!$mysqli->query("ROLLBACK")) {
                     echo "[WARNING]: Rollback procedure failed";
@@ -40,7 +41,7 @@ function executeUpdate($mysqli, $dbName, $postSQLs, $oldVersion, $newVersion)
 
     //commit transaction
     if (!$mysqli->query("COMMIT")) {
-        echo "[ERROR] on " . $dbName . ": Failed to commit transaction: " . $mysqli->error . "\n\n";
+        echo \RSMupdateText::ERROR_PREFIX . $dbName . ": Failed to commit transaction: " . $mysqli->error . "\n\n";
         return false;
     }
 
