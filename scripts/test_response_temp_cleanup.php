@@ -63,8 +63,14 @@ if (isset($argv[1]) && $argv[1] === '--child') {
         case 'timeout-slow-cleanup':
             // Writer release must survive the exhausted request's one-second budget.
             RSregisterResponseTempFile($file, function () use ($handle) {
-                $until = microtime(true) + 2;
-                while (microtime(true) < $until) { hash('sha256', 'cleanup'); }
+                $clock = function () {
+                    if (!function_exists('getrusage')) return microtime(true);
+                    $usage = getrusage();
+                    return $usage['ru_utime.tv_sec'] + $usage['ru_utime.tv_usec'] / 1000000
+                        + $usage['ru_stime.tv_sec'] + $usage['ru_stime.tv_usec'] / 1000000;
+                };
+                $until = $clock() + 3;
+                while ($clock() < $until) { hash('sha256', 'cleanup'); }
                 fclose($handle);
             });
             // Fall through to the real timeout, rather than a simulated fatal.
@@ -83,6 +89,7 @@ try {
     foreach (array('exit-during-send', 'fatal', 'exception', 'memory', 'timeout', 'timeout-slow-cleanup', 'changed-directory',
         'item-stream-fatal', 'item-array-fatal') as $mode) {
         $process = proc_open(array(PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=0',
+            '-d', 'max_execution_time=' . ($mode === 'timeout-slow-cleanup' ? '1' : '0'),
             __FILE__, '--child', $directory, $mode), array(0 => array('pipe', 'r'),
             1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
         verify(is_resource($process), 'Cannot start child');

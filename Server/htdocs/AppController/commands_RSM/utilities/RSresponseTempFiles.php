@@ -1,6 +1,6 @@
 <?php
 // Track only files owned by this request. Never delete another active response.
-function &RSResponseTempFileState()
+function &RSresponseTempFileState()
 {
     static $state = null;
     if ($state === null) {
@@ -10,7 +10,7 @@ function &RSResponseTempFileState()
     return $state;
 }
 
-function RSNormalizeResponseTempFile($filename)
+function RSnormalizeResponseTempFile($filename)
 {
     if (strpos($filename, '://') === false) {
         $directory = realpath(dirname($filename));
@@ -21,14 +21,14 @@ function RSNormalizeResponseTempFile($filename)
     return $filename;
 }
 
-function RSRegisterResponseTempFile($filename, $handle = null)
+function RSregisterResponseTempFile($filename, $handle = null)
 {
     $filename = RSNormalizeResponseTempFile($filename);
     $state =& RSResponseTempFileState();
     $state['files'][$filename] = $handle;
 }
 
-function RSCreateResponseTempFile($directory)
+function RScreateResponseTempFile($directory)
 {
     // Register cleanup before creating the first file.
     RSResponseTempFileState();
@@ -39,7 +39,7 @@ function RSCreateResponseTempFile($directory)
     return $filename;
 }
 
-function RSDeleteResponseTempFile($filename)
+function RSdeleteResponseTempFile($filename)
 {
     $filename = RSNormalizeResponseTempFile($filename);
     $state =& RSResponseTempFileState();
@@ -60,8 +60,13 @@ function RSDeleteResponseTempFile($filename)
     return false;
 }
 
-function RSCleanupResponseTempFiles()
+function RScleanupResponseTempFiles()
 {
+    // Reset an exhausted request timer before releasing writers or deleting files.
+    // Keep shutdown bounded: large responses can time out again during cleanup.
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(5);
+    }
     $state =& RSResponseTempFileState();
     // Make a little memory available even after a memory-limit fatal error.
     $state['reserve'] = null;
