@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/RSMqueryText.php';
 // Database connection startup
 require_once "RSMitemsManagement.php";
 require_once "RSMlistsManagement.php";
@@ -37,7 +38,7 @@ function checkTriggeredEvents($clientID)
         if (count($triggerIDs) > 0) {
 
             // When we have RSMsplitTriggers enabled, we queue an action for each item
-            if ($RSMsplitTriggers == true) {
+            if ($RSMsplitTriggers) {
                 foreach ($RSMcreatedItemIDs as $oneCreatedItemID) {
                     $affectedItemID = array();
                     array_push($affectedItemID, $oneCreatedItemID);
@@ -67,7 +68,7 @@ function checkTriggeredEvents($clientID)
         if (count($triggerIDs) > 0) {
 
             // When we have RSMsplitTriggers enabled, we queue an action for each item
-            if ($RSMsplitTriggers == true) {
+            if ($RSMsplitTriggers) {
                 foreach ($RSMupdatedItemIDs as $oneUpdatedItemID) {
                     $affectedItemID = array();
                     array_push($affectedItemID, $oneUpdatedItemID);
@@ -103,41 +104,41 @@ function checkTriggeredEvents($clientID)
 
 }
 
-function getTriggerIDs($ITIDs, $clientID, $mode)
+function getTriggerIDs($itemTypeIDs, $clientID, $mode)
 {
 
     // This function returns an array of triggers to trigger for the array of created / updated / deleted itemTypeIDs
     $triggerIDs = array();
 
     // Recover the IDs and values needed to create the filter
-    $TriggerTypePV = getValue(getClientListValueID_RelatedWith(getAppListValueID($mode), $clientID), $clientID);
-    $TriggerITID           = getClientItemTypeID_RelatedWith_byName('eventTrigger', $clientID);
-    $TriggerTypePID        = getClientPropertyID_RelatedWith_byName('eventTrigger.type', $clientID);
-    $TriggerItemTypesPID   = getClientPropertyID_RelatedWith_byName('eventTrigger.data', $clientID);
+    $triggerTypeValue = getValue(getClientListValueID_RelatedWith(getAppListValueID($mode), $clientID), $clientID);
+    $triggerItemTypeID           = getClientItemTypeID_RelatedWith_byName('eventTrigger', $clientID);
+    $triggerTypePropertyID        = getClientPropertyID_RelatedWith_byName('eventTrigger.type', $clientID);
+    $triggerItemTypesPropertyID   = getClientPropertyID_RelatedWith_byName('eventTrigger.data', $clientID);
 
     // If someone of the earlies variables is wrong, we notify as a trigger error
-    if ($TriggerTypePV=='' or $TriggerITID==0 or $TriggerTypePID==0 or $TriggerItemTypesPID==0) {
+    if ($triggerTypeValue=='' || $triggerItemTypeID==0 || $triggerTypePropertyID==0 || $triggerItemTypesPropertyID==0) {
 
-        RSError("Error returning the related trigger IDs with this parameters ItemTypeIDs: ".print_r($ITIDs, true).
+        RSError("Error returning the related trigger IDs with this parameters ItemTypeIDs: ".print_r($itemTypeIDs, true).
         "clientID: ".$clientID.chr(13).
         "mode: ".$mode.chr(13).chr(13).
         "RESULTS".chr(13).
-        "TriggerTypePV: ".$TriggerTypePV.chr(13).
-        "TriggerITID: ".$TriggerITID.chr(13).
-        "TriggerTypePID: ".$TriggerTypePID.chr(13).
-        "TriggerItemTypesPID: ".$TriggerItemTypesPID, "Trigger");
+        "TriggerTypePV: ".$triggerTypeValue.chr(13).
+        "TriggerITID: ".$triggerItemTypeID.chr(13).
+        "TriggerTypePID: ".$triggerTypePropertyID.chr(13).
+        "TriggerItemTypesPID: ".$triggerItemTypesPropertyID, "Trigger");
 
     } else {
         // Build filter properties array
         $filterProperties   = array();
-        $filterProperties[] = array('ID' => $TriggerTypePID,      'value' => $TriggerTypePV, 'mode' => "=" );
-        $filterProperties[] = array('ID' => $TriggerItemTypesPID, 'value' => implode(",", $ITIDs)  , 'mode' => "IN");
+        $filterProperties[] = array('ID' => $triggerTypePropertyID,      'value' => $triggerTypeValue, 'mode' => "=");
+        $filterProperties[] = array('ID' => $triggerItemTypesPropertyID, 'value' => implode(",", $itemTypeIDs)  , 'mode' => "IN");
 
         // Build return properties array
         $returnProperties = array();
 
         // Filter triggers
-        $results = getFilteredItemsIDs($TriggerITID, $clientID, $filterProperties, $returnProperties);
+        $results = getFilteredItemsIDs($triggerItemTypeID, $clientID, $filterProperties, $returnProperties);
 
 
         foreach ($results as $result) {
@@ -148,9 +149,9 @@ function getTriggerIDs($ITIDs, $clientID, $mode)
     return $triggerIDs;
 }
 
-function getActionIDsByItemTypeIDs($ITIDs, $clientID, $mode)
+function getActionIDsByItemTypeIDs($itemTypeIDs, $clientID, $mode)
 {
-    $triggerIDs = getTriggerIDs($ITIDs, $clientID, $mode);
+    $triggerIDs = getTriggerIDs($itemTypeIDs, $clientID, $mode);
     return getActionIDsFromTriggerIDs($triggerIDs, $clientID);
 }
 
@@ -202,6 +203,34 @@ function getActionIDsFromTriggerIDs($triggerIDs, $clientID)
     return $actionIDs;
 }
 
+/**
+ * Merge one trigger's actions into the shared list without repeating action IDs.
+ * If several triggers reference the same action, keep the lowest numeric priority.
+ * If any trigger allows duplicate pending events (avoidDuplication = 'No'), that
+ * permission wins over the other triggers' duplicate-prevention setting.
+ *
+ * Updates both arrays by reference, preserving matching positions and the order
+ * in which actions were first encountered. Does not queue or execute any action.
+ */
+function RSMmergeTriggerActions($actions, $priority, $avoidDuplication, &$actionIDs, &$actionIDsWithPriority)
+{
+    foreach ($actions as $action) {
+        $pos = array_search($action, $actionIDs);
+        if ($pos === false) {
+            $actionIDs[] = $action;
+            $actionIDsWithPriority[] = array("ID" => $action, "priority" => $priority, "avoidDuplication" => $avoidDuplication);
+        } else {
+            // Reconcile settings for an action already supplied by another trigger.
+            if ($actionIDsWithPriority[$pos]["priority"] > $priority) {
+                $actionIDsWithPriority[$pos]["priority"] = $priority;
+            }
+            if ($actionIDsWithPriority[$pos]["avoidDuplication"] != 'No' && $avoidDuplication == 'No') {
+                $actionIDsWithPriority[$pos]["avoidDuplication"] = $avoidDuplication;
+            }
+        }
+    }
+}
+
 function getActionsFromTriggerIDs($triggerIDs, $clientID)
 {
     $clientEventTriggerPropertyID               = getClientPropertyID_RelatedWith_byName('eventTrigger.eventID', $clientID);
@@ -215,20 +244,7 @@ function getActionsFromTriggerIDs($triggerIDs, $clientID)
         $priority         = $clientEventTriggerPropertyPriority==0?0:getItemPropertyValue($triggerID, $clientEventTriggerPropertyPriority, $clientID);
         $avoidDuplication = $clientEventTriggerPropertyAvoidDuplication==0?"No":getItemPropertyValue($triggerID, $clientEventTriggerPropertyAvoidDuplication, $clientID);
 
-        foreach ($actions as $action) {
-            $pos = array_search($action, $actionIDs);
-            if ($pos === false) {
-                $actionIDs[] = $action;
-                $actionIDsWithPriority[] = array("ID" => $action, "priority" => $priority, "avoidDuplication" => $avoidDuplication);
-            } else {
-                if ($actionIDsWithPriority[$pos]["priority"] > $priority) {
-                    $actionIDsWithPriority[$pos]["priority"] = $priority;
-                }
-                if ($actionIDsWithPriority[$pos]["avoidDuplication"] != 'No' && $avoidDuplication == 'No') {
-                    $actionIDsWithPriority[$pos]["avoidDuplication"] = $avoidDuplication;
-                }
-            }
-        }
+        RSMmergeTriggerActions($actions, $priority, $avoidDuplication, $actionIDs, $actionIDsWithPriority);
     }
 
     return $actionIDsWithPriority;
@@ -238,7 +254,7 @@ function getActionScript($actionID, $clientID)
 {
     // This function returns an array with the action scripts corresponding with the passed actionID
     // Retrieve the script for each action
-    $eventTypeID      = getClientItemTypeID_RelatedWith_byName('event', $clientID);
+    getClientItemTypeID_RelatedWith_byName('event', $clientID);
     $propertyScriptID = getClientPropertyID_RelatedWith_byName('event.actions', $clientID);
 
     // Filter includes
@@ -249,7 +265,7 @@ function getActionToken($actionID, $clientID)
 {
     // This function returns an array with the token corresponding with the passed actionID
     // Retrieve the script for each action
-    $eventTypeID     = getClientItemTypeID_RelatedWith_byName('event', $clientID);
+    getClientItemTypeID_RelatedWith_byName('event', $clientID);
     $propertyTokenID = getClientPropertyID_RelatedWith_byName('event.token', $clientID);
 
     // Filter includes
@@ -260,7 +276,7 @@ function getActionName($actionID, $clientID)
 {
     // This function returns a string with the action name corresponding with the passed actionID
     // Retrieve the script for each action
-    $eventTypeID    = getClientItemTypeID_RelatedWith_byName('event', $clientID);
+    getClientItemTypeID_RelatedWith_byName('event', $clientID);
     $propertyNameID = getClientPropertyID_RelatedWith_byName('event.name', $clientID);
 
     // Filter includes
@@ -284,9 +300,7 @@ function getIncludesScript($actionID, $clientID)
     $returnProperties[] = array('ID' => $propertyScriptID, 'name' => 'action');
 
     // Filter includes
-    $includes = getFilteredItemsIDs($includeTypeID, $clientID, $filterProperties, $returnProperties);
-
-    return $includes;
+    return getFilteredItemsIDs($includeTypeID, $clientID, $filterProperties, $returnProperties);
 }
 
 function queueActions($RSdata, $triggerIDs, $mode, $RStoken)
@@ -362,7 +376,7 @@ function queueEvent($clientID, $actionID, $data, $priority = 0, $avoidDuplicatio
 
     $pValues   = array();
     $pValues[] = array('ID' => $eventPID       , 'value' => $actionID);
-    $pValues[] = array('ID' => $creationDatePID, 'value' => date_create()->format('Y-m-d H:i:s'));
+    $pValues[] = array('ID' => $creationDatePID, 'value' => date_create()->format(\RSMcalendarText::DATE_TIME_FORMAT));
     $pValues[] = array('ID' => $parametersPID  , 'value' => $data);
     $pValues[] = array('ID' => $priorityPID    , 'value' => $priority);
 
@@ -389,8 +403,9 @@ function queueEvent($clientID, $actionID, $data, $priority = 0, $avoidDuplicatio
         // Construct returnProperties array
         $returnProperties = array();
 
-        // Filter results
-        $results = getFilteredItemsIDs(parseITID("scheduledEvents", $clientID), $clientID, $filterProperties, $returnProperties);
+        // Only existence matters. The longtext lookup index narrows parameters
+        // before joining the action and execution date; keep the full-value check.
+        $results = getFilteredItemsIDs(parseITID("scheduledEvents", $clientID), $clientID, $filterProperties, $returnProperties, '', false, 1);
     }
 
     if ($avoidDuplication == 'No' || count($results) == 0) {

@@ -216,6 +216,13 @@ WHERE RS_LIST_APP_ID IN (
 # Delete the system list itself
 DELETE FROM rs_lists_app where RS_NAME = 'studies.status';
 
+# Avoid scanning historical event parameters before returning item creation responses.
+# Safe when the index was already created manually in DEV or staging.
+ALTER TABLE rs_property_longtext
+ADD INDEX IF NOT EXISTS idx_rsm_longtext_lookup
+    (RS_CLIENT_ID, RS_PROPERTY_ID, RS_DATA(128), RS_ITEMTYPE_ID, RS_ITEM_ID),
+ALGORITHM=INPLACE, LOCK=NONE;
+
 # Support for master template tokens
 ALTER TABLE rs_tokens ADD IF NOT EXISTS RS_MASTER_TEMPLATE BOOL DEFAULT FALSE NOT NULL;
 ALTER TABLE rs_tokens ADD IF NOT EXISTS RS_PARENT_MASTER_TOKEN int(11) unsigned DEFAULT 0 NOT NULL;
